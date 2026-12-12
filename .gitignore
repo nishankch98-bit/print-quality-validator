@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# macOS
+.DS_Store
+
+# Generated at runtime: prompt version history and exported results
+checks_history/
+pqv_results_*.xlsx
+results*.xlsx
+
+# Your own datasets: keep real customer designs out of the repo
+dataset/
+datasets/
+private/

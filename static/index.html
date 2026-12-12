@@ -1,0 +1,859 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Print Quality Validator · Clef-Flash</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #1b1b1b; --panel: #202020; --line: #3a3a3a; --text: #ececec; --muted: #a9a9a9;
+    --flag: #d9534f; --flag-text: #f07a74; --pass: #3f9a62; --pass-text: #5cc27f; --warn: #d9a441;
+    --track: #2c2c2c; --accent: #6ea8fe;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 6px; font-weight: 600; }
+  h2 { font-size: 21px; margin: 28px 0 10px; font-weight: 600; }
+  h3 { font-size: 17px; margin: 22px 0 6px; font-weight: 600; }
+  .sub { color: var(--muted); margin: 0 0 14px; }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+  .hidden { display: none !important; }
+  a { color: var(--accent); }
+  code { background: #2a2a2a; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+
+  .status { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: var(--muted); }
+  .dot.ok { background: var(--pass-text); } .dot.bad { background: var(--flag-text); } .dot.mock { background: var(--warn); }
+  .memline { font-size: 13px; color: var(--muted); margin-bottom: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .banner { border: 1px solid var(--warn); color: #f3cf86; background: #3a2f17; padding: 10px 14px; border-radius: 10px; margin-bottom: 16px; font-size: 14px; }
+  .banner.err { border-color: var(--flag); color: #f5b3b0; background: #3a1d1c; }
+  .banner.ok { border-color: var(--pass); color: #bfe8cd; background: #1c3325; }
+
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .tab { background: none; border: 0; color: var(--muted); padding: 10px 16px; font-size: 15px; cursor: pointer; border-bottom: 2px solid transparent; }
+  .tab.active { color: var(--text); border-bottom-color: var(--accent); }
+
+  .card { border: 1px solid var(--line); border-radius: 16px; background: var(--panel); padding: 20px; }
+  .drop { border: 1.5px dashed var(--line); border-radius: 14px; padding: 26px; text-align: center; color: var(--muted); cursor: pointer; }
+  .drop.over, .drop:hover { border-color: var(--accent); color: var(--text); }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 14px; align-items: end; }
+  .field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 160px; font-size: 13px; color: var(--muted); }
+  input[type=text], select, textarea { background: #161616; border: 1px solid var(--line); color: var(--text); border-radius: 8px; padding: 8px 10px; font: 14px/1.4 inherit; font-family: inherit; }
+  textarea { width: 100%; resize: vertical; }
+  textarea.changed, input.changed { border-color: var(--warn); background: #221d12; }
+  button.primary { background: var(--accent); color: #0b1a33; border: 0; border-radius: 9px; padding: 10px 18px; font-weight: 600; font-size: 14px; cursor: pointer; }
+  button.secondary, label.secondary { background: none; color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  button.link { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; font-size: 13px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* threshold bar */
+  .thbar { font-size: 13px; color: var(--muted); background: #222; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .thbar.changed { border-color: var(--warn); color: #f3cf86; }
+
+  /* result card (mirrors the mock) */
+  .file-head { display: flex; gap: 14px; align-items: flex-start; }
+  .file-head .name { font-size: 18px; font-weight: 600; word-break: break-all; }
+  .file-head .dims { color: var(--muted); }
+  .file-head .state-icon { margin-left: auto; }
+  .preview { margin: 16px 0 6px; background: #111; border-radius: 12px; overflow: hidden; text-align: center; }
+  .preview img { max-width: 100%; max-height: 460px; display: block; margin: 0 auto; }
+  .meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 20px; margin-top: 14px; }
+  .meta .k, .timing .k { color: var(--muted); font-size: 14px; }
+  .meta .v { font-size: 18px; font-weight: 500; }
+  .timing { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 14px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+  .chip { background: #2a2a2a; border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+  .chip b { font-weight: 600; }
+
+  .summary-line { font-size: 16px; margin: 0 0 12px; }
+  .summary-line .fl { color: var(--flag-text); } .summary-line .ok { color: var(--pass-text); }
+  details.key { background: #232323; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 20px; font-size: 14px; }
+  details.key summary { cursor: pointer; font-weight: 600; }
+  details.key ul { margin: 8px 0 2px; padding-left: 18px; } details.key li { margin: 4px 0; }
+
+  .check { margin: 0 0 22px; }
+  .check .top { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
+  .check .lbl { font-size: 17px; }
+  .check .ver { margin-left: auto; font-size: 17px; }
+  .ver.Flag, .flagtxt { color: var(--flag-text); } .ver.Pass, .passtxt { color: var(--pass-text); } .ver.Error { color: var(--warn); }
+  .check .pct { font-size: 17px; min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
+  .barwrap { position: relative; height: 22px; }
+  .bar { position: absolute; left: 0; right: 0; top: 6px; height: 10px; background: var(--track); border-radius: 6px; overflow: hidden; }
+  .bar .fill { height: 100%; border-radius: 6px; }
+  .fill.Flag { background: var(--flag); } .fill.Pass { background: var(--pass); } .fill.Error { background: var(--warn); }
+  input.slider { position: absolute; left: 0; top: 0; width: 100%; height: 22px; margin: 0; background: transparent; -webkit-appearance: none; appearance: none; cursor: ew-resize; }
+  input.slider:focus { outline: none; }
+  input.slider::-webkit-slider-runnable-track { background: transparent; height: 22px; }
+  input.slider::-webkit-slider-thumb { -webkit-appearance: none; width: 5px; height: 22px; background: #fff; border-radius: 3px; box-shadow: 0 0 0 2px #1b1b1b; }
+  input.slider::-moz-range-track { background: transparent; }
+  input.slider::-moz-range-thumb { width: 5px; height: 22px; background: #fff; border: 0; border-radius: 3px; }
+  .check .sentence { font-size: 14px; margin-top: 6px; }
+  .check .choice-line { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  details.explain { margin-top: 4px; font-size: 13px; }
+  details.explain summary { color: var(--accent); cursor: pointer; }
+  details.explain .box { background: #232323; border-radius: 10px; padding: 10px 12px; margin-top: 6px; }
+  details.explain blockquote { margin: 4px 0 8px; padding: 6px 10px; border-left: 3px solid var(--line); color: #d6d6d6; }
+  .qlabel { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; margin-top: 6px; }
+
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--muted); border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .progress { height: 6px; background: var(--track); border-radius: 4px; margin: 14px 0 6px; overflow: hidden; }
+  .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.item { cursor: pointer; } tr.item:hover { background: #262626; }
+  .pill { padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .pill.Flag { background: #4a2423; color: var(--flag-text); } .pill.Pass { background: #1f3b2a; color: var(--pass-text); }
+  .pill.Error, .pill.error, .pill.partial { background: #3f3218; color: #f3cf86; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 14px 0; }
+  .tile { background: #262626; border-radius: 12px; padding: 12px 14px; }
+  .tile .k { color: var(--muted); font-size: 12px; } .tile .v { font-size: 20px; font-weight: 600; }
+  .warnlist { color: #f3cf86; font-size: 13px; margin: 8px 0; padding-left: 18px; }
+
+  /* prompts tab */
+  .pf { display: block; font-size: 13px; color: var(--muted); margin: 10px 0; }
+  .pf textarea, .pf input { margin-top: 4px; width: 100%; }
+  .pcheck { border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin: 12px 0; background: #1d1d1d; }
+  .phead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .badge { font-size: 11px; background: #2c2c2c; border-radius: 999px; padding: 2px 8px; color: var(--muted); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .actions { position: sticky; bottom: 0; z-index: 5; margin-top: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #202020ee; backdrop-filter: blur(4px); }
+  .cmp td { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cmp .Flag { color: var(--flag-text); } .cmp .Pass { color: var(--pass-text); } .cmp .Error { color: var(--warn); }
+  .exp { font-size: 11px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Print Quality Validator</h1>
+  <p class="sub">Design-editor screenshot → Clef-Flash decision model → print-readiness checks</p>
+  <div class="status" id="status"><span class="dot"></span> Checking model connection…</div>
+  <div class="memline" id="memline"></div>
+  <div id="banner"></div>
+  <div id="flashbox"></div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="single">Single upload</button>
+    <button class="tab" data-tab="batch">Batch + Excel</button>
+    <button class="tab" data-tab="prompts">Prompts</button>
+  </div>
+  <div class="thbar" id="thbar"></div>
+
+  <!-- ============ SINGLE ============ -->
+  <section id="tab-single">
+    <div class="card">
+      <div class="drop" id="drop-single">
+        <div style="font-size:16px;margin-bottom:4px">Drop a design screenshot here, or click to choose</div>
+        <div class="small">PNG, JPEG or WebP. Keep the editor's safety-area and bleed guides visible.</div>
+        <input type="file" id="file-single" accept="image/png,image/jpeg,image/webp" hidden>
+      </div>
+      <div class="row">
+        <label class="field">Product type (optional)<input type="text" id="s-product" placeholder="e.g. Business card"></label>
+        <label class="field">Print size (optional)<input type="text" id="s-size" placeholder="e.g. 3.5 x 2 in"></label>
+        <label class="field" style="max-width:240px">Mode
+          <select id="s-mode">
+            <option value="joint">Joint: all checks in 1 call</option>
+            <option value="per_check">Per check: 1 call each (slow, ~8×)</option>
+          </select>
+        </label>
+        <button class="primary" id="run-single" disabled>Run validations</button>
+      </div>
+    </div>
+    <div id="single-out"></div>
+  </section>
+
+  <!-- ============ BATCH ============ -->
+  <section id="tab-batch" class="hidden">
+    <div class="card">
+      <div class="drop" id="drop-batch">
+        <div style="font-size:16px;margin-bottom:4px">Drop many screenshots here, or click to choose</div>
+        <div class="small" id="batch-count">No images selected</div>
+        <input type="file" id="file-batch" accept="image/png,image/jpeg,image/webp" multiple hidden>
+      </div>
+      <div class="row">
+        <button class="secondary" id="pick-folder">Choose a folder…</button>
+        <input type="file" id="file-folder" webkitdirectory multiple hidden>
+        <label class="secondary">Attach manifest (.xlsx)<input type="file" id="file-manifest" accept=".xlsx" hidden></label>
+        <a href="/api/template.xlsx" class="small">Download manifest template</a>
+      </div>
+      <div class="small muted" id="manifest-info" style="margin-top:8px">Optional. The manifest gives product context and your expected Flag/Pass labels, so the results can be scored and thresholds suggested.</div>
+      <div class="row">
+        <label class="field">Default product type<input type="text" id="b-product" placeholder="used when the manifest has none"></label>
+        <label class="field">Default print size<input type="text" id="b-size"></label>
+        <label class="field" style="max-width:240px">Mode
+          <select id="b-mode">
+            <option value="joint">Joint: all checks in 1 call</option>
+            <option value="per_check">Per check: 1 call each (slow)</option>
+          </select>
+        </label>
+      </div>
+      <div class="row">
+        <label class="small"><input type="checkbox" id="b-warm" checked> Warm up the model first (excluded from timings)</label>
+        <span style="flex:1"></span>
+        <button class="secondary hidden" id="cancel-batch">Stop</button>
+        <button class="primary" id="run-batch" disabled>Run batch</button>
+      </div>
+      <div id="batch-progress" class="hidden">
+        <div class="progress"><div id="prog-bar"></div></div>
+        <div class="small muted" id="prog-text"></div>
+      </div>
+    </div>
+    <div id="batch-summary"></div>
+    <div id="batch-table"></div>
+  </section>
+
+  <!-- ============ PROMPTS ============ -->
+  <section id="tab-prompts" class="hidden">
+    <div id="prompt-editor"></div>
+    <div class="card" style="margin-top:20px">
+      <h3 style="margin-top:0">Test the draft against the saved prompts</h3>
+      <p class="small muted">Runs every image twice, once with the saved prompts and once with your draft, and shows the scores side by side. Each run takes about 19 s per image on this Mac, so 5 images take about 3 minutes. Verdicts use the current thresholds.</p>
+      <div class="row" style="margin-top:6px">
+        <label class="secondary">Choose images<input type="file" id="cmp-files" accept="image/png,image/jpeg,image/webp" multiple hidden></label>
+        <label class="secondary">Manifest with labels (optional)<input type="file" id="cmp-manifest" accept=".xlsx" hidden></label>
+        <span class="small muted" id="cmp-info">No images selected</span>
+        <span style="flex:1"></span>
+        <button class="secondary hidden" id="cmp-cancel">Stop</button>
+        <button class="primary" id="cmp-run" disabled>Run comparison</button>
+      </div>
+      <div class="small muted" id="cmp-status" style="margin-top:10px"></div>
+      <div id="cmp-out" style="margin-top:10px;overflow-x:auto"></div>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h3 style="margin-top:0">Version history</h3>
+      <div id="history"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ================================================================== helpers
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtMs = v => v == null ? '–' : v >= 1000 ? (v / 1000).toFixed(1) + ' s' : Math.round(v) + ' ms';
+const pct = v => v == null || isNaN(v) ? '–' : Math.round(v * 100) + '%';
+const pct1 = v => v == null ? '–' : (v * 100).toFixed(1) + '%';
+const clone = o => JSON.parse(JSON.stringify(o));
+const isImage = f => /\.(png|jpe?g|webp)$/i.test(f.name) || /^image\/(png|jpeg|webp)$/.test(f.type);
+const OPTION_NAMES = { none: 'no border', intentional: 'intentional border', unintentional: 'accidental border' };
+const optName = o => OPTION_NAMES[o] || o;
+async function api(url, opts = {}) {
+  const r = await fetch(url, opts);
+  const ct = r.headers.get('Content-Type') || '';
+  const body = ct.includes('json') ? await r.json() : await r.text();
+  if (!r.ok) throw new Error((body && body.detail) || body || `HTTP ${r.status}`);
+  return body;
+}
+const postJSON = (url, data) => api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+
+let HEALTH = null, CFG = null, THRESH = {}, DRAFT = null;
+let uid = 0;
+
+// ================================================================== thresholds
+const savedThr = id => { const c = CFG?.checks.find(c => c.id === id); return c ? c.threshold : null; };
+const thr = (id, fallback) => THRESH[id] ?? fallback ?? savedThr(id) ?? 0.5;
+const verdictOf = (p, t) => p == null || isNaN(p) ? 'Error' : (p >= t ? 'Flag' : 'Pass');
+function resetThresholds() { THRESH = {}; CFG.checks.forEach(c => THRESH[c.id] = c.threshold); }
+function changedThresholds() {
+  return CFG ? CFG.checks.filter(c => Math.abs(thr(c.id) - c.threshold) > 1e-9) : [];
+}
+function renderThBar() {
+  const bar = $('#thbar'); if (!CFG) return;
+  const ch = changedThresholds();
+  bar.classList.toggle('changed', ch.length > 0);
+  if (!ch.length) {
+    bar.innerHTML = `Thresholds: saved defaults (prompt version <b>${esc(CFG.version)}</b>). Drag the white marker on any result bar to change a check's threshold. The change applies to every result on this page.`;
+    return;
+  }
+  bar.innerHTML = `<span><b>${ch.length}</b> threshold${ch.length > 1 ? 's' : ''} changed and not saved: ${
+    ch.map(c => `${esc(c.label)} ${pct(c.threshold)} → <b>${pct(thr(c.id))}</b>`).join(' · ')}</span>
+    <span style="flex:1"></span>
+    <button class="secondary" id="th-reset">Reset</button>
+    <button class="primary" id="th-save">Save as defaults</button>`;
+  $('#th-reset').onclick = () => { resetThresholds(); refreshAll(); scheduleSummary(); };
+  $('#th-save').onclick = saveThresholds;
+}
+async function saveThresholds() {
+  const ch = changedThresholds();
+  if (!confirm(`Save ${ch.length} new threshold(s) as the defaults? This creates a new version of checks.json (the current one is archived).`)) return;
+  const cfg = clone(CFG); delete cfg.sha256;
+  cfg.checks.forEach(c => c.threshold = Math.round(thr(c.id) * 100) / 100);
+  try {
+    CFG = await postJSON('/api/checks', { config: cfg, note: 'Thresholds updated from the UI: ' + ch.map(c => `${c.id} ${c.threshold}→${thr(c.id)}`).join(', ') });
+    resetThresholds(); refreshAll(); loadHealth(); renderHistory();
+    if (DRAFT) { DRAFT.checks.forEach(c => { const s = savedThr(c.id); if (s != null) c.threshold = s; }); renderEditor(); }
+    flash(`Saved. Thresholds are now the defaults (version ${CFG.version}).`);
+  } catch (e) { alert('Save failed: ' + e.message); }
+}
+function flash(msg, kind = 'ok') {
+  $('#flashbox').innerHTML = `<div class="banner ${kind}">${esc(msg)}</div>`;
+  clearTimeout(flash.t); flash.t = setTimeout(() => { $('#flashbox').innerHTML = ''; }, 6000);
+}
+
+// ================================================================== model status
+async function loadHealth() {
+  try { HEALTH = await api('/api/health'); } catch (e) {
+    $('#status').innerHTML = `<span class="dot bad"></span> Server not reachable`; return;
+  }
+  const h = HEALTH;
+  const meta = `prompts ${esc(h.checks_version)} (${h.check_count} checks) · max edge ${h.max_edge}px`;
+  if (h.backend === 'mock') {
+    $('#status').innerHTML = `<span class="dot mock"></span> Mock backend · ${meta}`;
+    $('#banner').innerHTML = `<div class="banner"><b>Mock mode.</b> Results are random sample values, not Clef-Flash inference.</div>`;
+  } else if (h.reachable && h.model_available) {
+    $('#status').innerHTML = `<span class="dot ok"></span> ${esc(h.model)} via Ollama ${esc(h.ollama_version || '')} · digest ${esc(h.digest || '–')} · ${meta}`;
+    $('#banner').innerHTML = '';
+  } else {
+    $('#status').innerHTML = `<span class="dot bad"></span> Model not ready · ${meta}`;
+    $('#banner').innerHTML = `<div class="banner err"><b>Clef-Flash is not available.</b> ${esc(h.error || '')}</div>`;
+  }
+  renderMem(h);
+}
+function renderMem(m) {
+  if (!HEALTH || HEALTH.backend === 'mock') { $('#memline').innerHTML = ''; return; }
+  $('#memline').innerHTML = m.loaded
+    ? `<span class="dot ok"></span> Model is in memory (${m.memory_gb ?? '~12'} GB). It unloads after ${esc(HEALTH.keep_alive || '2m')} idle. <button class="secondary" id="stop-model">Stop model now</button>`
+    : `<span class="dot"></span> Model is not in memory. It loads on the next check (about 20 s) and unloads after ${esc(HEALTH.keep_alive || '2m')} idle.`;
+  const b = $('#stop-model');
+  if (b) b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Stopping…';
+    try { renderMem(await postJSON('/api/model/stop', {})); } catch (e) { alert(e.message); b.disabled = false; }
+  };
+}
+async function pollModel() { if (HEALTH && HEALTH.backend !== 'mock') { try { renderMem(await api('/api/model')); } catch (_) {} } }
+
+// ================================================================== result rendering
+const ICON_IMG = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="7" r="2"/><path d="M3 20c1-4 3.5-7 5-7s2.5 2 4 2 3-4 5-4 3.5 4 4 9z"/></svg>`;
+const ICONS = {
+  Pass: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5cc27f" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>`,
+  Flag: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f07a74" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg>`,
+  Error: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#d9a441" stroke-width="2"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.5"/></svg>`,
+};
+
+function modelName() {
+  if (!HEALTH) return 'Clef-Flash';
+  if (HEALTH.backend === 'mock') return 'Clef-Flash 9B (MOCK)';
+  return /clef-flash/i.test(HEALTH.model || '') ? 'Clef-Flash 9B' : HEALTH.model;
+}
+
+function keyBox(open) {
+  return `<details class="key" ${open ? 'open' : ''}><summary>How to read these results</summary><ul>
+    <li><b>The %</b> is Clef-Flash's estimate that the problem <i>is present</i>. 0% means it's sure the design is fine, 100% means it's sure there's a problem. It is <i>not</i> how confident the model is in the verdict.</li>
+    <li><b>Flag / Pass:</b> a check is flagged when its % is at or above the threshold, shown as the <b>white marker</b> on the bar. Drag the marker to try a different threshold; the change applies to every result on this page.</li>
+    <li><b>Why it was flagged:</b> the model only returns a probability. It can't say where the problem is. Open <i>What does this check look for?</i> to see the exact question it was asked.</li>
+    <li>These probabilities aren't calibrated yet, so thresholds are a starting point until they're tuned on a labelled batch.</li>
+  </ul></details>`;
+}
+
+function explainBox(r, res) {
+  const crit = r.criteria;
+  let critHtml = '';
+  if (r.type === 'noul' && crit) {
+    critHtml = `<div class="qlabel">Counts as a problem</div><div>“${esc(crit.true)}”</div>
+                <div class="qlabel">Counts as fine</div><div>“${esc(crit.false)}”</div>`;
+  } else if (r.type === 'choice' && crit) {
+    critHtml = `<div class="qlabel">Answer options</div><ul style="margin:4px 0;padding-left:18px">${Object.entries(crit).map(([k, v]) =>
+      `<li><b>${esc(optName(k))}</b>${(r.flag_options || []).includes(k) ? ' <span class="flagtxt">(flagged)</span>' : ''}: ${esc(v)}</li>`).join('')}</ul>`;
+  }
+  return `<details class="explain"><summary>What does this check look for?</summary><div class="box">
+    ${r.description ? `<div>${esc(r.description)}</div>` : ''}
+    <div class="qlabel">Question sent to Clef-Flash</div><blockquote>${esc(r.instructions)}</blockquote>
+    ${critHtml}
+    <div class="muted small" style="margin-top:6px">Prompt version ${esc(res.checks_version)}</div></div></details>`;
+}
+
+function checkRow(r, res) {
+  const flagOpts = (r.flag_options || []).map(optName).join(' or ');
+  const choiceLine = r.type === 'choice' && r.detail?.probabilities
+    ? `<div class="choice-line">Clef-Flash's answer: ${Object.entries(r.detail.probabilities).sort((a, b) => b[1] - a[1])
+        .map(([k, p]) => `${esc(optName(k))} ${pct(p)}`).join(' · ')}</div>` : '';
+  return `<div class="check" data-id="${esc(r.id)}" data-prob="${r.probability ?? ''}" data-type="${r.type}"
+      data-fallback="${r.threshold}" data-flagopts="${esc(flagOpts)}" data-label="${esc(r.label)}">
+    <div class="top"><span class="lbl">${esc(r.label)}</span><span class="ver"></span><span class="pct">${pct(r.probability)}</span></div>
+    <div class="barwrap"><div class="bar"><div class="fill"></div></div>
+      <input type="range" class="slider" min="0" max="100" step="1" aria-label="Threshold for ${esc(r.label)}" ${r.probability == null ? 'disabled' : ''}></div>
+    <div class="sentence"></div>${choiceLine}
+    ${explainBox(r, res)}
+  </div>`;
+}
+
+function renderTiming(res) {
+  const t = res.timings || {};
+  const chips = [['Model inference', fmtMs(t.inference_ms)], ['Pre-processing', fmtMs(t.preprocess_ms)], ['Server total', fmtMs(t.total_ms)]];
+  if (t.client_roundtrip_ms != null) chips.push(['Round trip incl. upload', fmtMs(t.client_roundtrip_ms)]);
+  if (t.model_calls != null) chips.push(['Model calls', t.model_calls]);
+  if (res.usage?.input_tokens) chips.push(['Input tokens', res.usage.input_tokens.toLocaleString('en-GB')]);
+  return `<div class="timing"><div class="k">Time to run validations</div><div class="chips">${
+    chips.map(([k, v]) => `<span class="chip">${k} <b>${v}</b></span>`).join('')}</div></div>`;
+}
+
+function renderResult(res, imgUrl, opts = {}) {
+  const dims = res.width ? `${res.width} × ${res.height} px` : '';
+  const resized = res.resized ? ` <span class="muted small">(sent at ${res.sent_width} × ${res.sent_height})</span>` : '';
+  const rank = r => ({ Flag: 0, Error: 1, Pass: 2 })[verdictOf(r.probability, thr(r.id, r.threshold))];
+  const rows = (res.results || []).map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i);
+  return `<div class="result" id="res-${++uid}">
+    <div class="card" style="margin-top:20px">
+      <div class="file-head"><span class="muted">${ICON_IMG}</span>
+        <div><div class="name">${esc(res.filename)}</div>
+          <div class="dims">${[dims, esc(res.product_type)].filter(Boolean).join(' · ')}${resized}</div></div>
+        <span class="state-icon">${res.status === 'error' ? ICONS.Error : ''}</span></div>
+      ${imgUrl ? `<div class="preview"><img src="${imgUrl}" alt=""></div>` : ''}
+      <div class="meta">
+        <div><div class="k">Print size</div><div class="v">${esc(res.print_size) || '<span class="muted">not set</span>'}</div></div>
+        <div><div class="k">Model</div><div class="v">${esc(modelName())}</div></div>
+        <div><div class="k">Prompt version</div><div class="v">${esc(res.checks_version)}</div></div>
+      </div>
+      ${renderTiming(res)}
+      ${res.error ? `<div class="banner err" style="margin:14px 0 0">${esc(res.error)}</div>` : ''}
+    </div>
+    ${rows.length ? `<h2>Validation results</h2><div class="summary-line"></div>${keyBox(opts.keyOpen)}
+      ${rows.map(x => checkRow(x.r, res)).join('')}` : ''}
+  </div>`;
+}
+
+function sentence(el, p, t, v) {
+  if (v === 'Error') return `<span class="ver Error">Clef-Flash returned no usable answer for this check, so it can't be judged.</span>`;
+  const what = el.dataset.type === 'choice'
+    ? `Clef-Flash's estimate that the answer is <i>${esc(el.dataset.flagopts)}</i>`
+    : `Clef-Flash's estimate that this problem is present`;
+  const why = v === 'Flag'
+    ? `<span class="flagtxt">Flagged</span> because it's at or above your <b>${pct(t)}</b> threshold.`
+    : `<span class="passtxt">Passed</span> because it's below your <b>${pct(t)}</b> threshold.`;
+  return `<b>${pct(p)}</b> is ${what}. ${why}`;
+}
+
+function updateRow(el) {
+  const id = el.dataset.id, p = el.dataset.prob === '' ? null : +el.dataset.prob;
+  const t = thr(id, +el.dataset.fallback), v = verdictOf(p, t);
+  el.dataset.verdict = v;
+  const ver = el.querySelector('.ver'); ver.textContent = v; ver.className = 'ver ' + v;
+  const fill = el.querySelector('.fill'); fill.className = 'fill ' + v; fill.style.width = (p == null ? 100 : Math.max(1, p * 100)) + '%';
+  const s = el.querySelector('.slider'); if (document.activeElement !== s) s.value = Math.round(t * 100);
+  el.querySelector('.sentence').innerHTML = sentence(el, p, t, v);
+}
+
+function updateCard(box) {
+  const rows = [...box.querySelectorAll('.check')];
+  if (!rows.length) return;
+  const flagged = rows.filter(r => r.dataset.verdict === 'Flag'), errs = rows.filter(r => r.dataset.verdict === 'Error');
+  const line = box.querySelector('.summary-line');
+  line.innerHTML = flagged.length
+    ? `<b class="fl">${flagged.length} of ${rows.length} checks flagged</b>: ${flagged.map(r => esc(r.dataset.label)).join(', ')}`
+    : `<b class="ok">No checks flagged</b> (0 of ${rows.length})${errs.length ? ` · ${errs.length} without an answer` : ''}`;
+  box.querySelector('.state-icon').innerHTML = ICONS[flagged.length ? 'Flag' : errs.length ? 'Error' : 'Pass'];
+}
+
+function refreshAll() {
+  document.querySelectorAll('.check[data-id]').forEach(updateRow);
+  document.querySelectorAll('.result').forEach(updateCard);
+  refreshBatchTable(); refreshCompare(); renderThBar();
+}
+
+// One slider handler for every result on the page.
+document.addEventListener('input', e => {
+  if (!e.target.classList.contains('slider')) return;
+  const id = e.target.closest('.check').dataset.id;
+  THRESH[id] = Math.min(0.99, Math.max(0.01, e.target.value / 100));
+  refreshAll();
+});
+document.addEventListener('change', e => { if (e.target.classList.contains('slider')) scheduleSummary(); });
+
+async function postValidate(file, product, size, mode, draftCfg) {
+  const fd = new FormData();
+  fd.append('file', file); fd.append('product_type', product || ''); fd.append('print_size', size || ''); fd.append('mode', mode);
+  if (draftCfg) fd.append('checks_json', JSON.stringify(draftCfg));
+  const t0 = performance.now();
+  const body = await api('/api/validate', { method: 'POST', body: fd });
+  body.timings = body.timings || {};
+  body.timings.client_roundtrip_ms = Math.round(performance.now() - t0);
+  pollModel();
+  return body;
+}
+
+async function downloadExcel(results, runMeta) {
+  const r = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ results, thresholds: THRESH, run_meta: runMeta }) });
+  if (!r.ok) { alert('Export failed: ' + (await r.text())); return; }
+  const blob = await r.blob();
+  const name = (r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'pqv_results.xlsx';
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+function setupDrop(zone, input, onFiles) {
+  zone.addEventListener('click', () => input.click());
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('over'));
+  zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('over'); onFiles([...e.dataTransfer.files]); });
+  input.addEventListener('change', () => onFiles([...input.files]));
+}
+
+// ================================================================== tabs
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+  ['single', 'batch', 'prompts'].forEach(n => $('#tab-' + n).classList.toggle('hidden', t.dataset.tab !== n));
+  if (t.dataset.tab === 'prompts' && !DRAFT) { DRAFT = clone(CFG); renderEditor(); renderHistory(); }
+}));
+
+// ================================================================== single
+let singleFile = null;
+setupDrop($('#drop-single'), $('#file-single'), files => {
+  const f = files.find(isImage); if (!f) return;
+  singleFile = f; $('#drop-single').firstElementChild.textContent = f.name; $('#run-single').disabled = false;
+});
+$('#run-single').addEventListener('click', async () => {
+  const btn = $('#run-single'); btn.disabled = true;
+  const slow = HEALTH?.loaded ? '' : ' The first check also loads the model (about 20 s).';
+  $('#single-out').innerHTML = `<p class="muted" style="margin-top:18px"><span class="spinner"></span>Running checks on ${esc(modelName())}… usually about 20 s.${slow}</p>`;
+  try {
+    const res = await postValidate(singleFile, $('#s-product').value, $('#s-size').value, $('#s-mode').value);
+    $('#single-out').innerHTML = renderResult(res, URL.createObjectURL(singleFile), { keyOpen: true }) +
+      `<button class="secondary" id="single-xlsx">Download this result as Excel</button>`;
+    $('#single-xlsx').onclick = () => downloadExcel([res], { source: 'ui-single' });
+    refreshAll();
+  } catch (e) {
+    $('#single-out').innerHTML = `<div class="banner err" style="margin-top:18px">${esc(e.message)}</div>`;
+  }
+  btn.disabled = false;
+});
+
+// ================================================================== batch
+let batchFiles = [], manifestFile = null, cancelBatch = false;
+const BATCH = { rows: [], warmMs: null, wallMs: null, mode: 'joint', warnings: [] };
+function setBatchFiles(files) {
+  batchFiles = files.filter(isImage);
+  $('#batch-count').textContent = batchFiles.length ? `${batchFiles.length} image(s) selected` : 'No images selected';
+  $('#run-batch').disabled = !batchFiles.length;
+}
+setupDrop($('#drop-batch'), $('#file-batch'), files => {
+  const x = files.find(f => /\.xlsx$/i.test(f.name));
+  if (x) { manifestFile = x; $('#manifest-info').textContent = `Manifest: ${x.name}`; }
+  setBatchFiles(files);
+});
+$('#pick-folder').onclick = () => $('#file-folder').click();
+$('#file-folder').addEventListener('change', () => setBatchFiles([...$('#file-folder').files]));
+$('#file-manifest').addEventListener('change', () => {
+  manifestFile = $('#file-manifest').files[0] || null;
+  $('#manifest-info').textContent = manifestFile ? `Manifest: ${manifestFile.name}` : 'No manifest';
+});
+$('#cancel-batch').onclick = () => { cancelBatch = true; };
+
+async function readManifest(file, files, warnings) {
+  if (!file) return new Map();
+  const fd = new FormData(); fd.append('file', file);
+  const m = await api('/api/manifest', { method: 'POST', body: fd });
+  warnings.push(...m.warnings);
+  const byKey = new Map(m.rows.map(r => [r.key, r]));
+  const keys = new Set(files.map(f => f.name.toLowerCase()));
+  const missing = m.rows.filter(r => !keys.has(r.key)).map(r => r.filename);
+  const unlisted = files.filter(f => !byKey.has(f.name.toLowerCase())).map(f => f.name);
+  if (missing.length) warnings.push(`${missing.length} manifest row(s) have no matching image: ${missing.slice(0, 5).join(', ')}${missing.length > 5 ? '…' : ''}`);
+  if (unlisted.length) warnings.push(`${unlisted.length} image(s) not in the manifest (run without labels): ${unlisted.slice(0, 5).join(', ')}${unlisted.length > 5 ? '…' : ''}`);
+  return byKey;
+}
+
+function liveCounts(res) {
+  let flags = 0, labelled = 0, ok = 0;
+  (res.results || []).forEach(r => {
+    const v = verdictOf(r.probability, thr(r.id, r.threshold));
+    if (v === 'Flag') flags++;
+    const e = (res.expected || {})[r.id];
+    if ((e === 'Flag' || e === 'Pass') && v !== 'Error') { labelled++; if (e === v) ok++; }
+  });
+  const outcome = res.status === 'error' ? 'error' : flags ? 'Flag' : 'Pass';
+  return { flags, outcome, match: labelled ? `${ok}/${labelled}` : '–' };
+}
+
+function renderBatchTable() {
+  const rows = BATCH.rows;
+  if (!rows.length) { $('#batch-table').innerHTML = ''; return; }
+  $('#batch-table').innerHTML = `<h2>Results</h2><p class="small muted">Click a row to see the full result. Outcome, flags and matches update as you drag thresholds.</p>
+    <table><thead><tr><th>#</th><th>File</th><th>Outcome</th><th class="num">Flags</th>
+    <th class="num">Matches labels</th><th class="num">Inference</th><th class="num">Total</th></tr></thead><tbody>${
+    rows.map(({ res }, i) => `<tr class="item" data-i="${i}"><td>${i + 1}</td><td>${esc(res.filename)}</td>
+        <td id="bt-out-${i}"></td><td class="num" id="bt-fl-${i}"></td><td class="num" id="bt-m-${i}"></td>
+        <td class="num">${fmtMs(res.timings?.inference_ms)}</td><td class="num">${fmtMs(res.timings?.total_ms)}</td></tr>
+        <tr class="hidden" id="detail-${i}"><td colspan="7"></td></tr>`).join('')}</tbody></table>`;
+  refreshBatchTable();
+}
+function refreshBatchTable() {
+  BATCH.rows.forEach(({ res }, i) => {
+    const c = liveCounts(res), out = $('#bt-out-' + i); if (!out) return;
+    out.innerHTML = `<span class="pill ${c.outcome}">${esc(c.outcome)}</span>`;
+    $('#bt-fl-' + i).textContent = res.status === 'error' ? '–' : c.flags;
+    $('#bt-m-' + i).textContent = c.match;
+  });
+}
+$('#batch-table').addEventListener('click', e => {
+  const tr = e.target.closest('tr.item'); if (!tr) return;
+  const i = +tr.dataset.i, d = $('#detail-' + i);
+  if (d.classList.toggle('hidden')) return;
+  if (!d.dataset.rendered) {
+    const { res, file } = BATCH.rows[i];
+    d.firstElementChild.innerHTML = renderResult(res, URL.createObjectURL(file), { keyOpen: false }) + renderExpected(res);
+    d.dataset.rendered = 1; refreshAll();
+  }
+});
+function renderExpected(res) {
+  const exp = res.expected || {};
+  const items = (res.results || []).filter(r => exp[r.id]);
+  if (!items.length) return '';
+  return `<p class="small muted">Labels from manifest: ${items.map(r => {
+    const v = verdictOf(r.probability, thr(r.id, r.threshold));
+    return `${esc(r.label)} → expected <b>${exp[r.id]}</b>${exp[r.id] === v ? ' ✓' : ' ✗'}`; }).join(' · ')}<br>(✓/✗ shown as they were when this row was opened)</p>`;
+}
+
+let summaryTimer = null;
+function scheduleSummary() { clearTimeout(summaryTimer); summaryTimer = setTimeout(refreshSummary, 250); }
+async function refreshSummary() {
+  if (!BATCH.rows.length) return;
+  const s = await postJSON('/api/summary', { results: BATCH.rows.map(r => r.res), thresholds: THRESH });
+  renderSummary(s);
+}
+function renderSummary(s) {
+  const t = s.inference, tt = s.total;
+  const labelled = s.per_check.some(c => c.labelled);
+  const keepSuggest = $('#suggest-out')?.innerHTML || '';
+  $('#batch-summary').innerHTML = `<div class="card" style="margin-top:20px">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><b style="font-size:17px">Batch summary</b><span style="flex:1"></span>
+      <button class="secondary" id="suggest-btn" ${labelled ? '' : 'disabled title="Needs a manifest with labels"'}>Suggest thresholds from labels</button>
+      <button class="primary" id="dl-batch">Download results (.xlsx)</button></div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Images</div><div class="v">${s.images}</div></div>
+      <div class="tile"><div class="k">With ≥1 flag</div><div class="v">${s.flagged_images}</div></div>
+      <div class="tile"><div class="k">Errors</div><div class="v">${s.failed}</div></div>
+      <div class="tile"><div class="k">Inference p50 / p95</div><div class="v">${fmtMs(t.p50_ms)} / ${fmtMs(t.p95_ms)}</div></div>
+      <div class="tile"><div class="k">Mean per image (total)</div><div class="v">${fmtMs(tt.mean_ms)}</div></div>
+      <div class="tile"><div class="k">Batch wall time</div><div class="v">${fmtMs(BATCH.wallMs)}</div></div>
+      ${BATCH.warmMs != null ? `<div class="tile"><div class="k">Warm-up (excluded)</div><div class="v">${fmtMs(BATCH.warmMs)}</div></div>` : ''}
+      ${labelled ? `<div class="tile"><div class="k">Accuracy vs labels</div><div class="v">${pct1(s.overall_labelled.accuracy)}</div></div>` : ''}
+    </div>
+    <table><thead><tr><th>Check</th><th class="num">Threshold</th><th class="num">Flagged</th><th class="num">Labelled</th>
+      <th class="num">Accuracy</th><th class="num">Precision</th><th class="num">Recall</th></tr></thead><tbody>${
+      s.per_check.map(c => `<tr><td>${esc(c.label)}</td><td class="num">${pct(c.threshold)}</td><td class="num">${c.flagged}/${c.evaluated}</td><td class="num">${c.labelled}</td>
+        <td class="num">${pct1(c.accuracy)}</td><td class="num">${pct1(c.precision)}</td><td class="num">${pct1(c.recall)}</td></tr>`).join('')
+    }</tbody></table>
+    <p class="small muted">Precision: of the images flagged, how many really had the problem. Recall: of the images with the problem, how many were flagged.${labelled ? '' : ' Attach a manifest with expected_* labels to see accuracy.'}</p>
+    <div id="suggest-out">${keepSuggest}</div>
+  </div>`;
+  $('#dl-batch').onclick = () => downloadExcel(BATCH.rows.map(r => r.res), {
+    source: 'ui-batch', mode: BATCH.mode, warmup_ms: BATCH.warmMs, batch_wall_ms: Math.round(BATCH.wallMs || 0),
+    manifest: manifestFile?.name || '', warnings: BATCH.warnings.join(' | '),
+  });
+  $('#suggest-btn').onclick = suggestThresholds;
+  wireSuggest();
+}
+let SUGGEST = null;
+async function suggestThresholds() {
+  SUGGEST = await postJSON('/api/suggest-thresholds', { results: BATCH.rows.map(r => r.res) });
+  const rows = Object.entries(SUGGEST);
+  const minN = Math.min(...rows.map(([, s]) => s.labelled));
+  $('#suggest-out').innerHTML = `<h3>Suggested thresholds</h3>
+    ${minN < 30 ? `<div class="banner" style="margin:6px 0">Based on only ${minN} labelled image(s) per check. Treat these as a starting point, not a tuned value; around 50 or more labelled images per check is needed before relying on them.</div>` : ''}
+    <table><thead><tr><th>Check</th><th class="num">Saved</th><th class="num">Suggested</th><th class="num">Accuracy now</th><th class="num">With suggestion</th><th class="num">Labelled (problems)</th></tr></thead><tbody>${
+    rows.map(([id, s]) => `<tr><td>${esc(s.label)}</td><td class="num">${pct(s.current)}</td>
+      <td class="num">${s.keep_current ? `<span class="muted" title="Best-F1 threshold ${pct(s.best_f1_threshold)} would lower accuracy">keep ${pct(s.current)}*</span>` : `<b>${pct(s.threshold)}</b>`}</td>
+      <td class="num">${pct1(s.current_accuracy)}</td><td class="num">${pct1(s.accuracy)}</td><td class="num">${s.labelled} (${s.positives})</td></tr>`).join('')}
+    </tbody></table>
+    <p class="small muted">For each check, this picks the threshold that best matches your labels (F1 score, or accuracy when no image is labelled Flag). When a range of thresholds scores equally, it takes the middle of the range.
+      ${rows.some(([, s]) => s.keep_current) ? '<br>* No threshold separates the labelled images for this check without lowering accuracy, so the current one is kept. Usually this means the prompt needs work or there are too few labelled problem images.' : ''}</p>
+    <div class="row"><button class="primary" id="sg-apply">Apply suggestions to the sliders</button><button class="secondary" id="sg-dismiss">Dismiss</button></div>`;
+  wireSuggest();
+}
+function wireSuggest() {
+  const a = $('#sg-apply'), d = $('#sg-dismiss');
+  if (a) a.onclick = () => { Object.entries(SUGGEST).forEach(([id, s]) => THRESH[id] = s.threshold); $('#suggest-out').innerHTML = ''; refreshAll(); scheduleSummary();
+    flash('Suggestions applied to the sliders. Use "Save as defaults" in the threshold bar to keep them.'); };
+  if (d) d.onclick = () => { $('#suggest-out').innerHTML = ''; };
+}
+
+$('#run-batch').addEventListener('click', async () => {
+  BATCH.mode = $('#b-mode').value;
+  $('#run-batch').disabled = true; $('#cancel-batch').classList.remove('hidden'); cancelBatch = false;
+  $('#batch-summary').innerHTML = ''; $('#batch-table').innerHTML = ''; $('#batch-progress').classList.remove('hidden');
+  const progText = $('#prog-text'), progBar = $('#prog-bar'); progBar.style.width = '0';
+  const done = () => { $('#run-batch').disabled = false; $('#cancel-batch').classList.add('hidden'); };
+  BATCH.warnings = []; BATCH.rows = []; BATCH.warmMs = null;
+  let byKey;
+  try { byKey = await readManifest(manifestFile, batchFiles, BATCH.warnings); }
+  catch (e) { progText.innerHTML = `<span style="color:#f5b3b0">${esc(e.message)}</span>`; done(); return; }
+  if ($('#b-warm').checked) {
+    progText.innerHTML = '<span class="spinner"></span>Warming up the model (the first load can take about 20 s)…';
+    try { BATCH.warmMs = (await postJSON('/api/warmup', {})).warmup_ms; }
+    catch (e) { progText.innerHTML = `<span style="color:#f5b3b0">Warm-up failed: ${esc(e.message)}</span>`; done(); return; }
+  }
+  const start = performance.now();
+  for (let i = 0; i < batchFiles.length; i++) {
+    if (cancelBatch) { BATCH.warnings.push(`Stopped after ${i} of ${batchFiles.length} images.`); break; }
+    const f = batchFiles[i], m = byKey.get(f.name.toLowerCase());
+    const avg = i ? (performance.now() - start) / i : null;
+    progText.innerHTML = `<span class="spinner"></span>${i + 1} / ${batchFiles.length} · ${esc(f.name)}${avg ? ` · about ${fmtMs(avg * (batchFiles.length - i))} left` : ''}`;
+    let res;
+    try { res = await postValidate(f, m?.product_type || $('#b-product').value, m?.print_size || $('#b-size').value, BATCH.mode); }
+    catch (e) { res = { filename: f.name, status: 'error', error: e.message, results: [], timings: {} }; }
+    res.expected = m?.expected || {}; res.notes = m?.notes || '';
+    BATCH.rows.push({ res, file: f });
+    progBar.style.width = `${((i + 1) / batchFiles.length) * 100}%`;
+    renderBatchTable();
+  }
+  BATCH.wallMs = performance.now() - start;
+  progText.innerHTML = `Done · ${BATCH.rows.length} image(s) in ${fmtMs(BATCH.wallMs)}` +
+    (BATCH.warnings.length ? `<ul class="warnlist">${BATCH.warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : '');
+  $('#suggest-out') && ($('#suggest-out').innerHTML = '');
+  await refreshSummary();
+  done();
+});
+
+// ================================================================== prompts editor
+const getPath = (o, path) => path.split('.').reduce((a, k) => a == null ? a : a[k], o);
+function setPath(o, path, v) { const ks = path.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; }
+let DRAFT_SOURCE = null;
+
+function renderEditor() {
+  const d = DRAFT;
+  const checks = d.checks.map((c, i) => {
+    const crit = c.type === 'noul'
+      ? `<div class="two"><label class="pf">Means there IS a problem<textarea rows="2" data-path="checks.${i}.criteria.true"></textarea></label>
+         <label class="pf">Means there is NO problem<textarea rows="2" data-path="checks.${i}.criteria.false"></textarea></label></div>`
+      : c.type === 'choice' ? Object.keys(c.criteria).map(o =>
+        `<label class="pf">Answer option “${esc(optName(o))}”${(c.flag_options || []).includes(o) ? ' <span class="flagtxt">(this answer is flagged)</span>' : ''}
+          <textarea rows="2" data-path="checks.${i}.criteria.${o}"></textarea></label>`).join('') : '';
+    return `<div class="pcheck"><div class="phead"><b>${i + 1}. ${esc(c.label)}</b> <code>${esc(c.id)}</code>
+        <span class="badge">${c.type === 'noul' ? 'Yes / no question' : c.type === 'choice' ? 'Choice question' : 'Scale'}</span>
+        <span class="badge">threshold ${pct(c.threshold)}</span></div>
+      <label class="pf">Label (shown in results)<input type="text" data-path="checks.${i}.label"></label>
+      <label class="pf">Plain description (shown under “What does this check look for?”; not sent to the model)<textarea rows="2" data-path="checks.${i}.description"></textarea></label>
+      <label class="pf">Question sent to Clef-Flash<textarea rows="3" data-path="checks.${i}.instructions"></textarea></label>
+      ${crit}</div>`;
+  }).join('');
+  $('#prompt-editor').innerHTML = `<div class="card">
+      <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
+        <div><b>Saved version ${esc(CFG.version)}</b> <span class="muted small">${esc(CFG.saved_at || '')}</span>
+          ${CFG.change_note ? `<div class="small muted">${esc(CFG.change_note)}</div>` : ''}</div>
+        <span style="flex:1"></span><span class="small" id="draft-status"></span></div>
+      <h3>Shared context</h3>
+      <p class="small muted">Sent with every screenshot, before the questions. It tells the model how to read a design-editor screenshot.</p>
+      <label class="pf">Task<textarea rows="2" data-path="state_context.task"></textarea></label>
+      <label class="pf">How to read the screenshot (one instruction per line)<textarea rows="7" data-path="state_context.how_to_read_the_screenshot" data-lines="1"></textarea></label>
+      <h3>Checks</h3>
+      <p class="small muted">All checks go to the model together, in one request, and it scores them jointly. Changing one question can shift the other checks' scores, so compare the whole set after each edit.</p>
+      ${checks}
+      <div class="actions card" style="padding:12px">
+        <input type="text" id="save-note" placeholder="What did you change? (saved with the version)" style="flex:1;min-width:220px">
+        <button class="secondary" id="draft-discard">Discard draft</button>
+        <button class="primary" id="draft-save">Save as new version</button>
+      </div></div>`;
+  document.querySelectorAll('#prompt-editor [data-path]').forEach(el => {
+    const v = getPath(DRAFT, el.dataset.path);
+    el.value = el.dataset.lines ? (v || []).join('\n') : (v ?? '');
+    el.addEventListener('input', () => {
+      setPath(DRAFT, el.dataset.path, el.dataset.lines ? el.value.split('\n').map(s => s.trim()).filter(Boolean) : el.value);
+      markChanges();
+    });
+  });
+  $('#draft-discard').onclick = () => { if (confirm('Discard all draft changes?')) { DRAFT = clone(CFG); DRAFT_SOURCE = null; renderEditor(); } };
+  $('#draft-save').onclick = saveDraft;
+  markChanges();
+}
+function markChanges() {
+  let n = 0;
+  document.querySelectorAll('#prompt-editor [data-path]').forEach(el => {
+    const ch = JSON.stringify(getPath(DRAFT, el.dataset.path) ?? '') !== JSON.stringify(getPath(CFG, el.dataset.path) ?? '');
+    el.classList.toggle('changed', ch); if (ch) n++;
+  });
+  const src = DRAFT_SOURCE ? ` (loaded from version ${esc(DRAFT_SOURCE)})` : '';
+  $('#draft-status').innerHTML = n ? `<span style="color:#f3cf86"><b>Draft:</b> ${n} field${n > 1 ? 's' : ''} changed, not saved${src}</span>` : `<span class="muted">No changes from the saved version${src}</span>`;
+  return n;
+}
+async function saveDraft() {
+  const n = markChanges();
+  if (!n && !confirm('The draft is the same as the saved version. Save anyway?')) return;
+  const cfg = clone(DRAFT); delete cfg.sha256;
+  // Thresholds are managed with the sliders; keep the currently saved ones rather than the draft's copy.
+  cfg.checks.forEach(c => { const s = savedThr(c.id); if (s != null) c.threshold = s; });
+  try {
+    CFG = await postJSON('/api/checks', { config: cfg, note: $('#save-note').value });
+    CFG.checks.forEach(c => { if (THRESH[c.id] == null) THRESH[c.id] = c.threshold; });
+    DRAFT = clone(CFG); DRAFT_SOURCE = null;
+    renderEditor(); renderHistory(); loadHealth(); renderThBar();
+    flash(`Saved as version ${CFG.version}. New checks will use these prompts.`);
+  } catch (e) { alert('Save failed: ' + e.message); }
+}
+async function renderHistory() {
+  const list = await api('/api/checks/history');
+  $('#history').innerHTML = list.length ? `<table><thead><tr><th>Version</th><th>Saved</th><th>What changed</th><th></th></tr></thead><tbody>${
+    list.map(h => `<tr><td>${esc(h.version)}</td><td class="small">${esc(h.saved_at || '–')}</td><td class="small">${esc(h.change_note || '–')}</td>
+      <td><button class="link" data-file="${esc(h.file)}" data-v="${esc(h.version)}">Load into draft</button></td></tr>`).join('')}</tbody></table>
+    <p class="small muted">Older versions are kept in <code>checks_history/</code>. Loading one puts it in the draft; save it to make it current again.</p>`
+    : '<p class="muted small">No earlier versions yet.</p>';
+  $('#history').querySelectorAll('button[data-file]').forEach(b => b.onclick = async () => {
+    DRAFT = await api('/api/checks/history/' + encodeURIComponent(b.dataset.file)); DRAFT_SOURCE = b.dataset.v;
+    renderEditor(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+}
+
+// ------------------------------------------------------------------ draft vs saved comparison
+let cmpFiles = [], cmpManifest = null, CMP = [], cmpCancel = false;
+$('#cmp-files').addEventListener('change', () => {
+  cmpFiles = [...$('#cmp-files').files].filter(isImage);
+  $('#cmp-info').textContent = `${cmpFiles.length} image(s)${cmpManifest ? ' · manifest ' + cmpManifest.name : ''} · about ${fmtMs(cmpFiles.length * 2 * 19000)}`;
+  $('#cmp-run').disabled = !cmpFiles.length;
+});
+$('#cmp-manifest').addEventListener('change', () => { cmpManifest = $('#cmp-manifest').files[0] || null; $('#cmp-files').dispatchEvent(new Event('change')); });
+$('#cmp-cancel').onclick = () => { cmpCancel = true; };
+$('#cmp-run').addEventListener('click', async () => {
+  if (!markChanges() && !confirm('The draft is the same as the saved prompts, so both runs will score the same. Run anyway?')) return;
+  const draft = clone(DRAFT);
+  $('#cmp-run').disabled = true; $('#cmp-cancel').classList.remove('hidden'); cmpCancel = false; CMP = [];
+  const warnings = [];
+  let byKey;
+  try { byKey = await readManifest(cmpManifest, cmpFiles, warnings); } catch (e) { $('#cmp-status').textContent = e.message; $('#cmp-run').disabled = false; return; }
+  for (let i = 0; i < cmpFiles.length && !cmpCancel; i++) {
+    const f = cmpFiles[i], m = byKey.get(f.name.toLowerCase());
+    try {
+      $('#cmp-status').innerHTML = `<span class="spinner"></span>${i + 1}/${cmpFiles.length} · ${esc(f.name)} · saved prompts…`;
+      const saved = await postValidate(f, m?.product_type, m?.print_size, 'joint');
+      $('#cmp-status').innerHTML = `<span class="spinner"></span>${i + 1}/${cmpFiles.length} · ${esc(f.name)} · draft prompts…`;
+      const dr = await postValidate(f, m?.product_type, m?.print_size, 'joint', draft);
+      CMP.push({ name: f.name, saved, draft: dr, expected: m?.expected || {} });
+    } catch (e) { warnings.push(`${f.name}: ${e.message}`); }
+    refreshCompare();
+  }
+  $('#cmp-status').innerHTML = `Done · ${CMP.length} image(s)` + (warnings.length ? `<ul class="warnlist">${warnings.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : '');
+  $('#cmp-run').disabled = false; $('#cmp-cancel').classList.add('hidden');
+});
+function refreshCompare() {
+  if (!CMP.length) { $('#cmp-out').innerHTML = ''; return; }
+  const ids = [...new Set(CMP.flatMap(c => [...c.draft.results, ...c.saved.results].map(r => r.id)))];
+  const find = (res, id) => (res.results || []).find(r => r.id === id);
+  const lbl = id => find(CMP[0].draft, id)?.label || find(CMP[0].saved, id)?.label || id;
+  const cell = r => { if (!r) return '<span class="muted">–</span>'; const v = verdictOf(r.probability, thr(r.id, r.threshold)); return `<span class="${v}">${pct(r.probability)}</span>`; };
+  const acc = (which, id) => { let n = 0, ok = 0; CMP.forEach(c => { const e = c.expected[id], r = find(c[which], id);
+    if (r && (e === 'Flag' || e === 'Pass') && r.probability != null) { n++; if (verdictOf(r.probability, thr(r.id, r.threshold)) === e) ok++; } }); return n ? `${ok}/${n}` : '–'; };
+  const avg = which => fmtMs(CMP.reduce((s, c) => s + (c[which].timings?.inference_ms || 0), 0) / CMP.length);
+  $('#cmp-out').innerHTML = `<table class="cmp"><thead><tr><th>Check</th>${CMP.map(c => `<th>${esc(c.name.slice(0, 22))}<div class="exp">saved → draft</div></th>`).join('')}
+      <th class="num">Correct vs labels<div class="exp">saved → draft</div></th></tr></thead><tbody>${
+    ids.map(id => `<tr><td>${esc(lbl(id))}</td>${CMP.map(c => `<td>${cell(find(c.saved, id))} → ${cell(find(c.draft, id))}${
+      c.expected[id] ? ` <span class="exp">label ${c.expected[id]}</span>` : ''}</td>`).join('')}
+      <td class="num">${acc('saved', id)} → ${acc('draft', id)}</td></tr>`).join('')}
+    <tr><td class="muted">Model inference (average)</td><td colspan="${CMP.length}" class="muted">saved ${avg('saved')} · draft ${avg('draft')}</td><td></td></tr>
+    </tbody></table>
+    <p class="small muted">Red = flagged, green = passed at the current thresholds. A check that was renamed or added shows “–” on the side where it doesn't exist.</p>`;
+}
+
+// ================================================================== init
+(async () => {
+  try { CFG = await api('/api/checks'); resetThresholds(); renderThBar(); }
+  catch (e) { $('#banner').innerHTML = `<div class="banner err">Could not load checks.json: ${esc(e.message)}</div>`; }
+  await loadHealth();
+  setInterval(pollModel, 15000);
+})();
+</script>
+</body>
+</html>

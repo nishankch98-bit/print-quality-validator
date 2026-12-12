@@ -1,0 +1,117 @@
+{
+  "version": "2026-12-10.1",
+  "saved_at": "2026-12-10T00:00:00+00:00",
+  "change_note": "Initial public version.",
+  "state_context": {
+    "task": "Print-readiness review of a screenshot taken from an online print design editor. Judge whether the design will print well.",
+    "how_to_read_the_screenshot": [
+      "The screenshot shows one printable side of a product on the editor canvas.",
+      "The outermost boundary of the printable area (usually a thin blue outline) is the bleed edge. Background colour or edge artwork must reach this boundary on every side.",
+      "The thin dashed line inside the design is the safety area. All text and important content must stay inside it.",
+      "The trim (cut) line sits between the bleed edge and the safety line. Anything between the trim line and the bleed edge is cut off when printed.",
+      "Ignore editor interface elements: toolbars, buttons, labels such as 'Safety Area' or 'Bleed', selection handles, the guide lines themselves, and warning or info icons. Judge only the artwork that will be printed."
+    ]
+  },
+  "checks": [
+    {
+      "id": "unintended_white_lines",
+      "label": "Unintended white lines",
+      "description": "Looks for white lines or strips along the outer edges of the design. These usually mean the background doesn't reach the edge, so a white sliver can show after cutting.",
+      "type": "noul",
+      "instructions": "Are there white lines or white strips along any outer edge of the design (top, bottom, left or right), where the background colour or artwork does not reach the edge?",
+      "criteria": {
+        "true": "There is a white line or white strip along at least one outer edge.",
+        "false": "The background or artwork reaches every outer edge; there is no white line or strip at the edges."
+      },
+      "threshold": 0.5
+    },
+    {
+      "id": "border_intent",
+      "label": "Intentional vs unintentional border",
+      "description": "Decides whether the design has no border, a deliberate border, or an accidental one (for example white showing on only some sides). Only an accidental border is flagged.",
+      "type": "choice",
+      "instructions": "Does the design have a border or frame around its outer edge, and if so, is it intentional?",
+      "criteria": {
+        "none": "There is no border or frame around the outer edge of the design.",
+        "intentional": "There is a deliberate border that is part of the design: even width, consistent colour on all sides, styled as a frame.",
+        "unintentional": "There is an accidental border: uneven, present on only some sides, or caused by the artwork not filling the canvas so white or blank space shows at the edges."
+      },
+      "flag_options": [
+        "unintentional"
+      ],
+      "threshold": 0.5
+    },
+    {
+      "id": "visible_blur",
+      "label": "Visible blur",
+      "description": "Looks for text, logos or photos that look soft or out of focus and would print blurry.",
+      "type": "noul",
+      "instructions": "Does any part of the printed artwork look blurry or out of focus? Look for soft or smeared edges on text, logos, photos or graphics that should be sharp. Deliberate artistic blur (for example a soft-focus photo background behind sharp text) does not count.",
+      "criteria": {
+        "true": "Some text, logo, photo or graphic that should be sharp is visibly blurry.",
+        "false": "Everything that should be sharp looks sharp."
+      },
+      "threshold": 0.5
+    },
+    {
+      "id": "visible_pixelation",
+      "label": "Visible pixelation",
+      "description": "Looks for images or logos that look blocky or jagged, a sign that the file's resolution is too low for print.",
+      "type": "noul",
+      "instructions": "Is any image, logo or graphic visibly pixelated? Look for blocky square pixels, jagged stair-step edges on curves or diagonals, or compression artefacts that suggest the content is too low resolution for print. QR codes and deliberate pixel-art styles are made of squares by design and do not count.",
+      "criteria": {
+        "true": "Some image, logo or graphic is visibly pixelated or low resolution.",
+        "false": "No content is visibly pixelated."
+      },
+      "threshold": 0.5
+    },
+    {
+      "id": "content_outside_safety_area",
+      "label": "Meaningful content outside safety area",
+      "description": "Looks for meaningful content (text, logos, images, QR codes or key graphics) outside the dashed safety line, where it risks being cut off.",
+      "type": "noul",
+      "instructions": "Is there any meaningful content outside the dashed safety area, or crossing the safety line? Meaningful content means text, logos, images, QR codes, icons or other key graphics. Background colours and patterns that are meant to run to the edge do not count.",
+      "criteria": {
+        "true": "At least one piece of meaningful content is outside or crosses the safety line.",
+        "false": "All meaningful content is fully inside the safety area."
+      },
+      "threshold": 0.5
+    },
+    {
+      "id": "insufficient_bleed",
+      "label": "Insufficient bleed",
+      "description": "Checks that the background or edge artwork reaches the outer bleed edge on every side, so no white shows if the cut drifts slightly.",
+      "type": "noul",
+      "instructions": "Does the background colour or edge artwork fail to extend all the way to the outer bleed edge on any side, leaving a gap (often white or blank) between the artwork and the bleed boundary?",
+      "criteria": {
+        "true": "On at least one side the artwork stops short of the bleed edge.",
+        "false": "The artwork reaches the bleed edge on every side, or the design is intentionally white or blank at the edges."
+      },
+      "threshold": 0.5
+    },
+    {
+      "id": "text_outside_safety_area",
+      "label": "Text outside safety area",
+      "description": "Looks for any text outside, or crossing, the dashed safety line.",
+      "type": "noul",
+      "instructions": "Does any text sit outside the dashed safety area, or cross the safety line, so that it risks being trimmed? Consider every piece of text, including small print, URLs and email addresses.",
+      "criteria": {
+        "true": "At least one piece of text is outside or crosses the safety line.",
+        "false": "All text is fully inside the safety area."
+      },
+      "threshold": 0.5
+    },
+    {
+      "id": "text_readability",
+      "label": "Text readability risk",
+      "description": "Looks for text that is likely to be hard to read in print: very small, thin, low contrast, or on a busy background.",
+      "type": "noul",
+      "instructions": "Is any text likely to be hard to read once printed at its real size? Look for text that is very small, very thin, low contrast against its background, placed on a busy background, or partly covered by other elements.",
+      "criteria": {
+        "true": "At least one piece of text is likely to be hard to read in print.",
+        "false": "All text is likely to be easy to read in print."
+      },
+      "threshold": 0.5
+    }
+  ]
+}
